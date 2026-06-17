@@ -10,16 +10,52 @@ Le squelette pose la signature minimale. À toi de remplir.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 
-# TODO — charger le modèle spaCy une seule fois (au module load, pas dans la fonction)
-# import spacy
-# NLP = spacy.load("en_core_web_md")  # ou "fr_core_news_md" selon ton dataset
+try:
+    import spacy
+except Exception:  # pragma: no cover - keeps script usable without spaCy installed
+    spacy = None
+
+NLP = None
+if spacy is not None:
+    for model_name in ("en_core_web_md", "fr_core_news_md"):
+        try:
+            NLP = spacy.load(model_name)
+            break
+        except Exception:
+            continue
 
 # Regex de complément (spaCy ne couvre pas tout — email, IBAN partiel, téléphone US)
 EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
 PHONE_RE = re.compile(r"\b\d{3}[.-]?\d{3}[.-]?\d{4}\b")
 IBAN_PARTIAL_RE = re.compile(r"\*{2,}\d{4}")
+DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+TICKET_RE = re.compile(r"\bHR-\d{4,}\b")
+
+SALT = "m2-b2-theo"
+
+
+def _hash_token(token: str, n: int = 10) -> str:
+    digest = hashlib.sha256(f"{SALT}:{token}".encode("utf-8")).hexdigest()[:n]
+    return f"[HASH_{digest}]"
+
+
+def _replace_spans(text: str, spans: list[tuple[int, int, str]]) -> str:
+    if not spans:
+        return text
+
+    chunks: list[str] = []
+    cursor = 0
+    for start, end, repl in sorted(spans, key=lambda x: x[0]):
+        if start < cursor:
+            continue
+        chunks.append(text[cursor:start])
+        chunks.append(repl)
+        cursor = end
+    chunks.append(text[cursor:])
+    return "".join(chunks)
 
 
 def anonymize_comments(text: str) -> str:
@@ -31,20 +67,32 @@ def anonymize_comments(text: str) -> str:
     Returns:
         Texte anonymisé selon la stratégie choisie.
     """
-    # TODO 1 — Détecter les entités avec spaCy (PERSON, GPE, ORG)
-    # doc = NLP(text)
-    # for ent in doc.ents:
-    #     if ent.label_ == "PERSON":
-    #         # ⬇️ Applique TA stratégie (suppression / généralisation /
-    #         #    substitution / hash) — à défendre dans reflexion.md
-    #         text = text.replace(ent.text, ...)  # à compléter
+    if not isinstance(text, str):
+        text = str(text)
 
-    # TODO 2 — Compléter avec regex (spaCy ne détecte ni email ni IBAN partiel ni tel)
+    # 1) Suppression pattern-based (deterministic PII)
+    text = DATE_RE.sub("[DATE]", text)
     text = EMAIL_RE.sub("[EMAIL]", text)
     text = PHONE_RE.sub("[PHONE]", text)
     text = IBAN_PARTIAL_RE.sub("[IBAN]", text)
+    text = TICKET_RE.sub(lambda m: _hash_token(m.group(0)), text)
 
-    return text
+    # 2) NER-based masking for semantic entities
+    if NLP is None:
+        return text
+
+    doc = NLP(text)
+    spans: list[tuple[int, int, str]] = []
+
+    for ent in doc.ents:
+        if ent.label_ == "PERSON":
+            spans.append((ent.start_char, ent.end_char, "[NAME]"))
+        elif ent.label_ == "ORG":
+            spans.append((ent.start_char, ent.end_char, "[ORG]"))
+        elif ent.label_ == "GPE":
+            spans.append((ent.start_char, ent.end_char, "[LOCATION]"))
+
+    return _replace_spans(text, spans)
 
 
 if __name__ == "__main__":
