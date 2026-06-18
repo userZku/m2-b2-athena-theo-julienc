@@ -12,6 +12,29 @@
 
 ---
 
+## Livrables (Phase Sync + Async)
+
+### Phase Sync (Binôme Julien C - Théo)
+- ✅ **[datasheet.md](datasheet.md)** : Documentation Gebru complétée (7 sections, composition + verdict éthique)
+- ✅ **[notebooks/M2-B2_audit_theo_julienc.ipynb](notebooks/M2-B2_audit_theo_julienc.ipynb)** : Audit éthique complet avec 6 visualisations et analyse DI (Disparate Impact)
+  - DI sexe : 0.358 (critique)
+  - DI race : 0.347 (critique)
+  - Intersectionnalité documentée
+
+### Phase Async (Solo Théo)
+- ✅ **[reflexion.md](reflexion.md)** : Réflexion personnelle sur stratégie anonymisation (suppression + généralisation + hash)
+- ✅ **[notebooks/M2-B2_anonymisation_theo.ipynb](notebooks/M2-B2_anonymisation_theo.ipynb)** : Pipeline anonymisation avec :
+  - Détection PII par regex (email, téléphone, date, IBAN, tickets)
+  - NER spaCy (`en_core_web_md`) pour PERSON/ORG/GPE
+  - Analyse qualitative sur ~10 exemples (EN vs FR)
+  - Documentation du trou FR (~11.5% commentaires)
+- ✅ **[src/anonymize.py](src/anonymize.py)** : Module opérationnel d'anonymisation
+  - Chargement spaCy une seule fois au module import
+  - Hybride regex + NER pour couverture maximale
+  - Fallback robuste si spaCy indisponible
+
+---
+
 ## 🚀 Démarrage
 
 ```bash
